@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <title>線上編輯器 - Firebase 保存資料</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        #editor {
+            width: 100%;
+            height: 300px;
+        }
+
+        #status {
+            margin-top: 10px;
+            color: green;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>線上編輯器（資料會保存在 Firebase）</h2>
+    <textarea id="editor" placeholder="輸入內容..."></textarea>
+    <div id="status"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js";
+
+        // 1️⃣ Firebase 配置
+        const firebaseConfig = {
+            apiKey: "AIzaSyBnmRph2s_0We26w4C0SmBjwl3WOlW36BE",
+            authDomain: "index-aa2f9.firebaseapp.com",
+            projectId: "index-aa2f9",
+            storageBucket: "index-aa2f9.firebasestorage.app",
+            messagingSenderId: "563705747961",
+            appId: "1:563705747961:web:c5988fa156621f370c8528",
+            measurementId: "G-P8JSFE7C3C"
+        };
+
+        // 2️⃣ 初始化 Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // 3️⃣ DOM 元素
+        const editor = document.getElementById('editor');
+        const status = document.getElementById('status');
+
+        // 4️⃣ 指定 Firestore 文件
+        const docRef = doc(db, "editorContent", "default");
+
+        // 5️⃣ 讀取現有資料並顯示
+        async function loadContent() {
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+                editor.value = docSnap.data().content;
+            } else {
+                editor.value = "";
+            }
+        }
+        loadContent();
+
+        // 6️⃣ 即時監聽 Firestore 變化（多人編輯同步）
+        onSnapshot(docRef, (docSnap) => {
+            if (docSnap.exists()) {
+                const currentContent = docSnap.data().content;
+                if (editor.value !== currentContent) {
+                    editor.value = currentContent;
+                }
+            }
+        });
+
+        // 7️⃣ 編輯時自動儲存
+        let timeout;
+        editor.addEventListener('input', () => {
+            clearTimeout(timeout);
+            timeout = setTimeout(async () => {
+                try {
+                    await setDoc(docRef, { content: editor.value });
+                    status.textContent = "已儲存於 Firebase";
+                } catch (err) {
+                    status.textContent = "儲存失敗：" + err.message;
+                    status.style.color = "red";
+                }
+            }, 500); // 500ms 延遲避免頻繁寫入
+        });
+    </script>
+
+</body>
+
+</html>
